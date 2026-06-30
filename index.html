@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>极简预算计算器</title>
+
+  <!-- Google Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --bg:#f7f8fb;
+      --card:#fff;
+      --muted:#7b7f87;
+      --accent:#4b7ef5;
+      --success:#16a34a;
+      --radius:12px;
+      font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", "PingFang SC", "Microsoft Yahei", sans-serif;
+      color-scheme: light;
+    }
+
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      background:linear-gradient(180deg,var(--bg),#ffffff 60%);
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:28px;
+      font-size:14px;
+      color:#111827;
+    }
+
+    .container{
+      width:100%;
+      max-width:920px;
+      background:var(--card);
+      border-radius:var(--radius);
+      box-shadow: 0 8px 30px rgba(15,23,42,0.06);
+      padding:28px;
+      display:grid;
+      grid-template-columns:1fr 340px;
+      gap:24px;
+    }
+
+    header{
+      grid-column:1/-1;
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:16px;
+      margin-bottom:4px;
+    }
+    h1{
+      margin:0;
+      font-size:18px;
+      font-weight:600;
+    }
+    p.sub{
+      margin:0;
+      color:var(--muted);
+      font-size:13px;
+    }
+
+    /* Left: editor */
+    .editor{
+      background:linear-gradient(180deg, #ffffff, #fbfdff);
+      border-radius:10px;
+      padding:18px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.6);
+    }
+
+    .items{
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+      margin-bottom:14px;
+    }
+
+    .item{
+      display:flex;
+      gap:10px;
+      align-items:center;
+    }
+    .item input.name{
+      flex:1;
+      background:transparent;
+      border:0;
+      padding:8px 10px;
+      font-size:15px;
+      border-radius:8px;
+      outline:none;
+    }
+    .item input.amount{
+      width:140px;
+      text-align:right;
+      padding:8px 10px;
+      border-radius:8px;
+      border:1px solid #e6e9ef;
+      background:#fff;
+      font-weight:600;
+      font-size:15px;
+    }
+    .item button.remove{
+      background:transparent;
+      border:0;
+      color:#ef4444;
+      cursor:pointer;
+      font-weight:600;
+      padding:6px 8px;
+      border-radius:8px;
+    }
+
+    .controls{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      margin-bottom:10px;
+    }
+    .btn{
+      background:var(--accent);
+      color:white;
+      border:0;
+      padding:10px 12px;
+      border-radius:10px;
+      cursor:pointer;
+      font-weight:600;
+      box-shadow: 0 6px 18px rgba(75,126,245,0.12);
+    }
+    .btn.ghost{
+      background:transparent;
+      color:var(--accent);
+      border:1px solid rgba(75,126,245,0.12);
+      box-shadow:none;
+    }
+    .small{
+      padding:8px 10px;
+      font-size:13px;
+    }
+
+    /* Right: quote preview */
+    .preview{
+      background:#fbfdff;
+      border-radius:10px;
+      padding:18px;
+      border:1px solid #eef2ff;
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+    }
+
+    .quote{
+      background:linear-gradient(180deg,#fff,#fcfdff);
+      padding:14px;
+      border-radius:8px;
+      border:1px solid #f1f5f9;
+    }
+    .quote h2{
+      margin:0 0 6px 0;
+      font-size:16px;
+    }
+    .quote .meta{
+      display:flex;
+      justify-content:space-between;
+      color:var(--muted);
+      font-size:12px;
+      margin-bottom:8px;
+    }
+
+    .line{
+      display:flex;
+      justify-content:space-between;
+      padding:6px 0;
+      border-bottom:1px dashed #f3f4f6;
+      font-size:14px;
+      align-items:center;
+    }
+    .line.total{
+      font-weight:700;
+      font-size:16px;
+      border-top:2px solid rgba(0,0,0,0.04);
+      border-bottom:none;
+      margin-top:8px;
+      padding-top:10px;
+    }
+
+    .muted{
+      color:var(--muted);
+      font-size:13px;
+    }
+
+    .footer-actions{
+      display:flex;
+      gap:10px;
+      margin-top:auto;
+    }
+
+    /* Responsive */
+    @media (max-width:880px){
+      .container{grid-template-columns:1fr; padding:18px;}
+    }
+
+  </style>
+</head>
+<body>
+
+<div class="container" id="app">
+  <header>
+    <div>
+      <h1>极简预算计算器</h1>
+      <p class="sub">输入项目与金额，自动汇总；可添加 15% 服务费并导出 PDF 报价单</p>
+    </div>
+    <div class="muted">示例 • 无需注册 · 本地运行</div>
+  </header>
+
+  <section class="editor" aria-label="编辑预算">
+    <div class="items" id="items">
+      <!-- 动态行 -->
+    </div>
+
+    <div class="controls">
+      <button class="btn small" id="addItemBtn">＋ 添加项目</button>
+      <button class="btn ghost small" id="resetBtn">重置为默认</button>
+      <div style="flex:1"></div>
+      <label style="display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px">
+        <input type="checkbox" id="serviceToggle" style="width:16px;height:16px">
+        添加15%服务费
+      </label>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+      <div class="muted">总额（含服务费如启用）</div>
+      <div style="font-weight:700;font-size:18px" id="grandTotal">¥0.00</div>
+    </div>
+  </section>
+
+  <aside class="preview" aria-label="报价预览">
+    <div class="quote" id="quoteArea">
+      <h2>报价单</h2>
+      <div class="meta">
+        <div class="muted">客户：_______</div>
+        <div class="muted">日期：<span id="todayDate"></span></div>
+      </div>
+
+      <div id="quoteLines">
+        <!-- 生成明细 -->
+      </div>
+
+      <div class="line total">
+        <div>总计</div>
+        <div id="quoteTotal">¥0.00</div>
+      </div>
+    </div>
+
+    <div class="footer-actions">
+      <button class="btn" id="pdfBtn">生成PDF报价单</button>
+      <button class="btn ghost" id="printBtn">打印 / 保存为 PDF</button>
+    </div>
+  </aside>
+</div>
+
+<!-- Dependencies: html2canvas + jsPDF (from CDN) -->
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+
+<script>
+  // 初始项目数据（含中文名称示例）
+  const defaultItems = [
+    {name: '场地费', amount: 8000},
+    {name: '餐饮费', amount: 4500},
+    {name: '花艺费', amount: 1200},
+  ];
+
+  const itemsContainer = document.getElementById('items');
+  const quoteLines = document.getElementById('quoteLines');
+  const grandTotalEl = document.getElementById('grandTotal');
+  const quoteTotalEl = document.getElementById('quoteTotal');
+  const serviceToggle = document.getElementById('serviceToggle');
+  const addItemBtn = document.getElementById('addItemBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const pdfBtn = document.getElementById('pdfBtn');
+  const printBtn = document.getElementById('printBtn');
+  const todayDate = document.getElementById('todayDate');
+
+  // 设置日期
+  const now = new Date();
+  todayDate.textContent = now.toLocaleDateString();
+
+  // 当前行数据
+  let rows = [];
+
+  function formatCurrency(v){
+    return '¥' + Number(v || 0).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
+  }
+
+  function createRow(item = {name:'新项目', amount:0}, isRemovable = true){
+    const el = document.createElement('div');
+    el.className = 'item';
+
+    const nameInput = document.createElement('input');
+    nameInput.className = 'name';
+    nameInput.value = item.name;
+    nameInput.setAttribute('aria-label','项目名称');
+
+    const amountInput = document.createElement('input');
+    amountInput.className = 'amount';
+    amountInput.type = 'number';
+    amountInput.min = 0;
+    amountInput.step = '0.01';
+    amountInput.value = Number(item.amount).toFixed(2);
+    amountInput.setAttribute('aria-label','金额（元）');
+
+    const removeBtn = document.createElement('button');
+    removeBtn.className = 'remove';
+    removeBtn.textContent = '删除';
+
+    el.appendChild(nameInput);
+    el.appendChild(amountInput);
+    if(isRemovable){
+      el.appendChild(removeBtn);
+    } else {
+      // 占位，保持对齐
+      const spacer = document.createElement('div');
+      spacer.style.width = '56px';
+      el.appendChild(spacer);
+    }
+
+    // Event handlers
+    nameInput.addEventListener('input', ()=> {
+      syncFromUi();
+      renderPreview();
+    });
+    amountInput.addEventListener('input', ()=> {
+      // sanitize
+      if(amountInput.value === '') amountInput.value = '0.00';
+      syncFromUi();
+      renderPreview();
+    });
+    removeBtn.addEventListener('click', ()=>{
+      el.remove();
+      syncFromUi();
+      renderPreview();
+    });
+
+    return el;
+  }
+
+  function syncFromUi(){
+    rows = [];
+    const itemEls = itemsContainer.querySelectorAll('.item');
+    itemEls.forEach(el=>{
+      const name = el.querySelector('.name').value.trim() || '项目';
+      const amount = parseFloat(el.querySelector('.amount').value) || 0;
+      rows.push({name, amount});
+    });
+    updateTotals();
+  }
+
+  function updateTotals(){
+    const subtotal = rows.reduce((s,r)=> s + Number(r.amount||0), 0);
+    const serviceApplied = serviceToggle.checked;
+    const serviceAmount = serviceApplied ? subtotal * 0.15 : 0;
+    const total = subtotal + serviceAmount;
+
+    grandTotalEl.textContent = formatCurrency(total);
+    quoteTotalEl.textContent = formatCurrency(total);
+  }
+
+  function renderPreview(){
+    // 清空
+    quoteLines.innerHTML = '';
+
+    rows.forEach(r=>{
+      const div = document.createElement('div');
+      div.className = 'line';
+      div.innerHTML = `<div>${escapeHtml(r.name)}</div><div>${formatCurrency(r.amount)}</div>`;
+      quoteLines.appendChild(div);
+    });
+
+    // subtotal line
+    const subtotal = rows.reduce((s,r)=> s + Number(r.amount||0), 0);
+    const subtotalLine = document.createElement('div');
+    subtotalLine.className = 'line';
+    subtotalLine.innerHTML = `<div class="muted">小计</div><div class="muted">${formatCurrency(subtotal)}</div>`;
+    quoteLines.appendChild(subtotalLine);
+
+    if(serviceToggle.checked){
+      const serviceAmt = subtotal * 0.15;
+      const svcLine = document.createElement('div');
+      svcLine.className = 'line';
+      svcLine.innerHTML = `<div class="muted">服务费（15%）</div><div class="muted">${formatCurrency(serviceAmt)}</div>`;
+      quoteLines.appendChild(svcLine);
+    }
+
+    updateTotals();
+  }
+
+  function escapeHtml(s){
+    return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+  }
+
+  // 初始化默认项目
+  function loadDefault(){
+    itemsContainer.innerHTML = '';
+    defaultItems.forEach(d=>{
+      const row = createRow(d, true);
+      itemsContainer.appendChild(row);
+    });
+    // Make rows removable by default; keep at least one row
+    syncFromUi();
+    renderPreview();
+  }
+
+  // Add new item
+  addItemBtn.addEventListener('click', ()=>{
+    const newRow = createRow({name:'新项目', amount:0}, true);
+    itemsContainer.appendChild(newRow);
+    // focus name
+    setTimeout(()=> newRow.querySelector('.name').focus(), 0);
+    syncFromUi();
+    renderPreview();
+  });
+
+  // Reset
+  resetBtn.addEventListener('click', ()=>{
+    loadDefault();
+    serviceToggle.checked = false;
+    renderPreview();
+  });
+
+  // Toggle service fee
+  serviceToggle.addEventListener('change', ()=>{
+    renderPreview();
+  });
+
+  // Print (browser)
+  printBtn.addEventListener('click', ()=>{
+    window.print();
+  });
+
+  // PDF generation using html2canvas + jsPDF
+  pdfBtn.addEventListener('click', async ()=>{
+    pdfBtn.disabled = true;
+    pdfBtn.textContent = '生成中...';
+
+    const quote = document.getElementById('quoteArea');
+
+    // increase scale for better quality
+    const scale = 2;
+    try{
+      const canvas = await html2canvas(quote, {
+        scale,
+        backgroundColor: null,
+        useCORS: true,
+        windowWidth: document.documentElement.clientWidth,
+        windowHeight: document.documentElement.clientHeight
+      });
+
+      const imgData = canvas.toDataURL('image/png');
+
+      // A4 dimensions in px at 72dpi -> we'll use jsPDF units (mm)
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({
+        unit: 'mm',
+        format: 'a4',
+        orientation: 'portrait'
+      });
+
+      // calculate image size to fit A4 with margins
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const margin = 12;
+      const imgProps = pdf.getImageProperties(imgData);
+      const imgW = pageWidth - margin * 2;
+      const imgH = (imgProps.height * imgW) / imgProps.width;
+
+      let cursorY = margin;
+      if (imgH <= pageHeight - margin * 2) {
+        pdf.addImage(imgData, 'PNG', margin, cursorY, imgW, imgH);
+      } else {
+        // if image taller than page, split into multiple pages
+        const canvasPageHeight = Math.floor(canvas.height * (imgW / canvas.width));
+        let remainingHeight = canvas.height;
+        let pageCanvas = document.createElement('canvas');
+        let pageCtx = pageCanvas.getContext('2d');
+
+        while (remainingHeight > 0) {
+          const sliceHeight = Math.min(canvasPageHeight, remainingHeight);
+          pageCanvas.width = canvas.width;
+          pageCanvas.height = sliceHeight;
+          pageCtx.clearRect(0,0,pageCanvas.width,pageCanvas.height);
+          pageCtx.drawImage(canvas, 0, canvas.height - remainingHeight, canvas.width, sliceHeight, 0, 0, pageCanvas.width, sliceHeight);
+          const pageImg = pageCanvas.toDataURL('image/png');
+          if (pdf.getNumberOfPages() > 0) pdf.addPage();
+          pdf.addImage(pageImg, 'PNG', margin, margin, imgW, (sliceHeight * imgW) / canvas.width);
+          remainingHeight -= sliceHeight;
+        }
+      }
+
+      pdf.save(`报价单-${(new Date()).toLocaleDateString().replace(/\//g,'-')}.pdf`);
+    }catch(err){
+      alert('生成 PDF 时出错：' + err.message);
+      console.error(err);
+    }finally{
+      pdfBtn.disabled = false;
+      pdfBtn.textContent = '生成PDF报价单';
+    }
+  });
+
+  // on load
+  loadDefault();
+
+  // expose for debugging (optional)
+  window._budget = {
+    sync: syncFromUi,
+    rows: ()=> rows
+  };
+</script>
+</body>
+</html>
